@@ -1,7 +1,7 @@
 package com.Nexustart.Naxi_chat_service.controllers;
 
 import com.Nexustart.Naxi_chat_service.request.ChatRequestBody;
-import com.Nexustart.Naxi_chat_service.response.ChatResponseBody;
+import com.Nexustart.Naxi_chat_service.response.chat.ChatResponseBody;
 import com.Nexustart.Naxi_chat_service.services.ChatService;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.http.ResponseEntity;

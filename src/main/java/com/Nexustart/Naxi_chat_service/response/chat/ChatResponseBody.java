@@ -1,9 +1,8 @@
-package com.Nexustart.Naxi_chat_service.response;
+package com.Nexustart.Naxi_chat_service.response.chat;
 
 import lombok.Builder;
 import lombok.Getter;
 import lombok.Setter;
-import org.springframework.stereotype.Service;
 
 import java.time.LocalDateTime;
 

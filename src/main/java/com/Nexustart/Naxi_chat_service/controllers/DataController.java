@@ -1,5 +1,6 @@
 package com.Nexustart.Naxi_chat_service.controllers;
 
+import com.Nexustart.Naxi_chat_service.response.data.CreateStoreResponseBody;
 import com.Nexustart.Naxi_chat_service.services.DataService;
 import com.google.genai.Pager;
 import com.google.genai.types.Document;
@@ -25,10 +26,10 @@ public class DataController {
             @RequestHeader("X-User-ID") String userId,
             @RequestHeader("X-Session-ID") String sessionId,
             @RequestPart("file") MultipartFile file,        // The actual file
-            @RequestParam("displayName") String displayName // The label
+            @RequestParam("displayName") String displayName, // The label
+            @RequestParam(required = false) String storeId
     ) throws IOException {
-
-        dataService.uploadCompanyDocument(file, displayName);
+        dataService.uploadCompanyDocument(file, displayName,storeId);
         return ResponseEntity.ok("File uploaded and indexed: " + displayName);
     }
 
@@ -73,7 +74,7 @@ public class DataController {
         return ResponseEntity.ok(response);
     }
 
-    @DeleteMapping("stores/{storeId}/files/{documentId}")
+    @DeleteMapping("stores/{storeId}/documents/{documentId}")
     public ResponseEntity<String> deleteDocument(
             @RequestHeader("X-User-ID") String userId,
             @RequestHeader("X-Session-ID") String sessionId,
@@ -82,5 +83,31 @@ public class DataController {
         dataService.deleteDocument(storeId, documentId);
         var response = String.format("file- %s has been deleted for store- %s", documentId,String.format("fileSearchStores/%s", storeId));
         return ResponseEntity.ok(response);
+    }
+
+    @PostMapping("/stores/add")
+    public ResponseEntity<CreateStoreResponseBody> createNewStore(@RequestParam("displayName") String displayName) {
+        CreateStoreResponseBody createStoreResponseBody = dataService.createStore(displayName);
+        return ResponseEntity.ok(createStoreResponseBody);
+    }
+
+    @GetMapping("/stores/{storeId}/documents/{documentId}")
+    public ResponseEntity<Document> getDocumentDetails(
+            @PathVariable("storeId") String storeId,
+            @PathVariable("documentId") String documentId) {
+        Document doc = dataService.getDocument(storeId, documentId);
+        return ResponseEntity.ok(doc);
+    }
+
+    @PutMapping(value = "/stores/{storeId}/documents/{documentId}/replace", consumes = MediaType.MULTIPART_FORM_DATA_VALUE)
+    public ResponseEntity<String> replaceDocument(
+            @PathVariable("storeId") String storeId,
+            @PathVariable("documentId") String documentId,
+            @RequestParam("file") MultipartFile file,
+            @RequestParam("displayName") String displayName
+    ) throws IOException {
+        // This calls the service logic you provided
+        dataService.replaceDocumentContent(storeId, documentId, file, displayName);
+        return ResponseEntity.ok("Document " + documentId + " has been replaced with a new version: " + displayName);
     }
 }

@@ -14,7 +14,7 @@ import org.springframework.web.multipart.MultipartFile;
 import java.io.IOException;
 
 @RestController
-@RequestMapping("naxi/data")
+@RequestMapping("api/v1/naxi/data")
 public class DataController {
 
     @Autowired

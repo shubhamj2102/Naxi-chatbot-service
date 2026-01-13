@@ -1,6 +1,6 @@
 package com.Nexustart.Naxi_chat_service.services.impl;
 
-import com.Nexustart.Naxi_chat_service.config.GeminiConfig;
+import com.Nexustart.Naxi_chat_service.common.config.GeminiConfig;
 import com.Nexustart.Naxi_chat_service.request.ChatRequestBody;
 import com.Nexustart.Naxi_chat_service.response.chat.ChatResponseBody;
 import com.Nexustart.Naxi_chat_service.services.ChatService;

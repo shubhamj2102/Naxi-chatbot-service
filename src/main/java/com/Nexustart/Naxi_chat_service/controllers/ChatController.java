@@ -8,7 +8,7 @@ import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.*;
 
 @RestController
-@RequestMapping("naxi/chat")
+@RequestMapping("api/v1/naxi/chat")
 public class ChatController {
 
     @Autowired

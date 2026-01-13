@@ -1,4 +1,4 @@
-package com.Nexustart.Naxi_chat_service.config;
+package com.Nexustart.Naxi_chat_service.common.config;
 
 import com.google.genai.Client;
 import lombok.Getter;

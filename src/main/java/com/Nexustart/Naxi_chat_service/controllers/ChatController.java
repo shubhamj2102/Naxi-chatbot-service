@@ -15,14 +15,7 @@ public class ChatController {
     private ChatService chatService;
 
     @PostMapping("/ask")
-    public ResponseEntity<ChatResponseBody> askNaxi(
-            @RequestHeader("X-User-ID") String userId,       // Custom Header
-            @RequestHeader("X-Session-ID") String sessionId, // Custom Header
-            @RequestBody ChatRequestBody request                // Body (now only contains the message)
-    ) {
-
-        // TO-DO Validate session id with Authorization service
-
+    public ResponseEntity<ChatResponseBody> askNaxi(@RequestBody ChatRequestBody request) {
         // get the naxi Response;
         ChatResponseBody chatResponse= chatService.getNaxiResponse(request);
         return ResponseEntity.ok(chatResponse);

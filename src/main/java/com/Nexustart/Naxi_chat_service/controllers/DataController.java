@@ -1,5 +1,6 @@
 package com.Nexustart.Naxi_chat_service.controllers;
 
+import com.Nexustart.Naxi_chat_service.request.DocumentUploadMeta;
 import com.Nexustart.Naxi_chat_service.response.data.CreateStoreResponseBody;
 import com.Nexustart.Naxi_chat_service.services.DataService;
 import com.google.genai.Pager;
@@ -13,6 +14,8 @@ import org.springframework.web.bind.annotation.*;
 import org.springframework.web.multipart.MultipartFile;
 
 import java.io.IOException;
+import java.util.List;
+import java.util.Objects;
 
 @RestController
 @PreAuthorize("hasRole('ADMIN')")
@@ -22,23 +25,35 @@ public class DataController {
     @Autowired
     private DataService dataService;
 
-
-    @PostMapping(value = "/document/upload", consumes = MediaType.MULTIPART_FORM_DATA_VALUE)
+    @PostMapping(
+            value = "/document/upload",
+            consumes = MediaType.MULTIPART_FORM_DATA_VALUE
+    )
     public ResponseEntity<String> uploadKnowledgeDocument(
-            @RequestHeader("X-User-ID") String userId,
-            @RequestHeader("X-Session-ID") String sessionId,
-            @RequestPart("file") MultipartFile file,        // The actual file
-            @RequestParam("displayName") String displayName, // The label
-            @RequestParam(required = false) String storeId
+            @RequestPart("file") MultipartFile file,
+            @RequestPart("meta") DocumentUploadMeta meta
     ) throws IOException {
-        dataService.uploadCompanyDocument(file, displayName,storeId);
-        return ResponseEntity.ok("File uploaded and indexed: " + displayName);
+
+        // Normalize lists
+        List<String> allowedStatuses = (meta==null || meta.allowedStatuses() == null )? List.of() : meta.allowedStatuses();
+        String displayName=Objects.nonNull(meta)? meta.displayName() : "";
+        String storeId=Objects.nonNull(meta)?meta.storeId():"";
+
+
+        dataService.uploadCompanyDocument(
+                file,
+                displayName,
+                storeId,
+                allowedStatuses
+        );
+
+        return ResponseEntity.ok("File uploaded and indexed successfully: " + displayName);
     }
 
+
     @GetMapping("stores/all")
-    public ResponseEntity<Pager<FileSearchStore>> getAllStores(
-            @RequestHeader("X-User-ID") String userId,
-            @RequestHeader("X-Session-ID") String sessionId
+    public ResponseEntity<List<FileSearchStore>> getAllStores(
+
     ) {
         var stores = dataService.getAllStores();
         return ResponseEntity.ok(stores);
@@ -46,8 +61,6 @@ public class DataController {
 
     @GetMapping("documents/{storeId}")
     public ResponseEntity<Pager<Document>> getDocumentByStoreId(
-            @RequestHeader("X-User-ID") String userId,
-            @RequestHeader("X-Session-ID") String sessionId,
             @PathVariable String storeId
     ) {
         var documents = dataService.getFilesByStore(storeId);
@@ -56,8 +69,6 @@ public class DataController {
 
     @DeleteMapping("stores/{storeId}")
     public ResponseEntity<String> deleteStore(
-            @RequestHeader("X-User-ID") String userId,
-            @RequestHeader("X-Session-ID") String sessionId,
             @PathVariable String storeId
     ) {
         dataService.deleteStore(storeId);
@@ -67,8 +78,6 @@ public class DataController {
 
     @DeleteMapping("stores/{storeId}/files/all")
     public ResponseEntity<String> deleteAllFiles(
-            @RequestHeader("X-User-ID") String userId,
-            @RequestHeader("X-Session-ID") String sessionId,
             @PathVariable String storeId
     ) {
         dataService.deleteAllFiles(storeId);
@@ -78,8 +87,7 @@ public class DataController {
 
     @DeleteMapping("stores/{storeId}/documents/{documentId}")
     public ResponseEntity<String> deleteDocument(
-            @RequestHeader("X-User-ID") String userId,
-            @RequestHeader("X-Session-ID") String sessionId,
+
             @PathVariable String storeId, @PathVariable String documentId
     ) {
         dataService.deleteDocument(storeId, documentId);
@@ -101,15 +109,32 @@ public class DataController {
         return ResponseEntity.ok(doc);
     }
 
-    @PutMapping(value = "/stores/{storeId}/documents/{documentId}/replace", consumes = MediaType.MULTIPART_FORM_DATA_VALUE)
+
+    @PutMapping(
+            value = "/stores/{storeId}/documents/{documentId}/replace",
+            consumes = MediaType.MULTIPART_FORM_DATA_VALUE
+    )
     public ResponseEntity<String> replaceDocument(
             @PathVariable("storeId") String storeId,
             @PathVariable("documentId") String documentId,
-            @RequestParam("file") MultipartFile file,
-            @RequestParam("displayName") String displayName
+            @RequestPart("file") MultipartFile file,
+            @RequestPart("meta") DocumentUploadMeta meta
     ) throws IOException {
-        // This calls the service logic you provided
-        dataService.replaceDocumentContent(storeId, documentId, file, displayName);
-        return ResponseEntity.ok("Document " + documentId + " has been replaced with a new version: " + displayName);
+
+
+
+        // Call your service logic
+        dataService.replaceDocumentContent(
+                storeId,
+                documentId,
+                file,
+                meta
+        );
+
+        return ResponseEntity.ok(
+                "Document " + documentId + " in store " + storeId +
+                        " has been replaced successfully with display name: " + meta.displayName()
+        );
     }
+
 }

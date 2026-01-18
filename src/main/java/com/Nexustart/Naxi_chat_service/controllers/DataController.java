@@ -1,11 +1,14 @@
 package com.Nexustart.Naxi_chat_service.controllers;
 
+import com.Nexustart.Naxi_chat_service.request.AddStoreRequestBody;
 import com.Nexustart.Naxi_chat_service.request.DocumentUploadMeta;
+import com.Nexustart.Naxi_chat_service.request.UpdateStoreRequest;
 import com.Nexustart.Naxi_chat_service.response.data.CreateStoreResponseBody;
+import com.Nexustart.Naxi_chat_service.response.data.GetAllStoreResponseBody;
 import com.Nexustart.Naxi_chat_service.services.DataService;
 import com.google.genai.Pager;
 import com.google.genai.types.Document;
-import com.google.genai.types.FileSearchStore;
+import org.apache.coyote.BadRequestException;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.http.MediaType;
 import org.springframework.http.ResponseEntity;
@@ -14,7 +17,6 @@ import org.springframework.web.bind.annotation.*;
 import org.springframework.web.multipart.MultipartFile;
 
 import java.io.IOException;
-import java.util.List;
 import java.util.Objects;
 
 @RestController
@@ -26,25 +28,22 @@ public class DataController {
     private DataService dataService;
 
     @PostMapping(
-            value = "/document/upload",
+            value = "stores/{storeId}/document/upload",
             consumes = MediaType.MULTIPART_FORM_DATA_VALUE
     )
     public ResponseEntity<String> uploadKnowledgeDocument(
-            @RequestPart("file") MultipartFile file,
-            @RequestPart("meta") DocumentUploadMeta meta
+            @PathVariable("storeId") String storeId, // Gets the ID from the URL
+            @RequestPart("file") MultipartFile file, // Gets the actual file
+            @RequestPart("meta") DocumentUploadMeta metadata // Gets a JSON part
     ) throws IOException {
 
-        // Normalize lists
-        List<String> allowedStatuses = (meta==null || meta.allowedStatuses() == null )? List.of() : meta.allowedStatuses();
-        String displayName=Objects.nonNull(meta)? meta.displayName() : "";
-        String storeId=Objects.nonNull(meta)?meta.storeId():"";
 
+        String displayName=Objects.nonNull(metadata)? metadata.displayName() : "";
 
         dataService.uploadCompanyDocument(
-                file,
-                displayName,
                 storeId,
-                allowedStatuses
+                file,
+                 metadata
         );
 
         return ResponseEntity.ok("File uploaded and indexed successfully: " + displayName);
@@ -52,7 +51,7 @@ public class DataController {
 
 
     @GetMapping("stores/all")
-    public ResponseEntity<List<FileSearchStore>> getAllStores(
+    public ResponseEntity<GetAllStoreResponseBody> getAllStores(
 
     ) {
         var stores = dataService.getAllStores();
@@ -96,9 +95,15 @@ public class DataController {
     }
 
     @PostMapping("/stores/add")
-    public ResponseEntity<CreateStoreResponseBody> createNewStore(@RequestParam("displayName") String displayName) {
-        CreateStoreResponseBody createStoreResponseBody = dataService.createStore(displayName);
+    public ResponseEntity<CreateStoreResponseBody> createNewStore(@RequestBody AddStoreRequestBody addStoreRequestBody) throws BadRequestException {
+        CreateStoreResponseBody createStoreResponseBody = dataService.createStore(addStoreRequestBody);
         return ResponseEntity.ok(createStoreResponseBody);
+    }
+
+    @PutMapping("/stores/update")
+    public ResponseEntity<String> createNewStore(@RequestBody UpdateStoreRequest updateStoreRequest) {
+        dataService.updateStore(updateStoreRequest);
+        return ResponseEntity.ok("store updated successfully");
     }
 
     @GetMapping("/stores/{storeId}/documents/{documentId}")

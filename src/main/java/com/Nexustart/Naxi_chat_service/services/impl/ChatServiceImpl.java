@@ -2,12 +2,14 @@ package com.Nexustart.Naxi_chat_service.services.impl;
 
 import com.Nexustart.Naxi_chat_service.common.config.GeminiConfig;
 import com.Nexustart.Naxi_chat_service.common.dto.UserInfo;
+import com.Nexustart.Naxi_chat_service.repository.GeminiStoreRepository;
 import com.Nexustart.Naxi_chat_service.request.ChatRequestBody;
 import com.Nexustart.Naxi_chat_service.response.chat.ChatResponseBody;
 import com.Nexustart.Naxi_chat_service.services.ChatService;
 import com.google.genai.Client;
 import com.google.genai.Pager;
 import com.google.genai.types.*;
+import lombok.RequiredArgsConstructor;
 import org.springframework.security.core.Authentication;
 import org.springframework.security.core.GrantedAuthority;
 import org.springframework.security.core.context.SecurityContextHolder;
@@ -19,85 +21,70 @@ import java.util.List;
 import java.util.Objects;
 
 @Service
+@RequiredArgsConstructor
 public class ChatServiceImpl implements ChatService {
 
     private static final String NAXI_INSTRUCTION = "You are Naxi, the friendly AI assistant for NexusStart. " +
-            "Your job is to help new hires with their onboarding. " +
+            "Your job is to help new hires with their onboarding in Capgemini. " +
             "Be concise, professional, and welcoming.";
 
     private final Client client;
     private final GeminiConfig geminiConfig;
-
-    public ChatServiceImpl(Client client, GeminiConfig geminiConfig) {
-        this.client = client;
-        this.geminiConfig = geminiConfig;
-    }
+    private final GeminiStoreRepository geminiStoreRepository;
 
 
     @Override
     public ChatResponseBody getNaxiResponse(ChatRequestBody chatRequestBody) {
-        String userPrompt = chatRequestBody.getMessage();
-        String model = geminiConfig.getModelName();
+        String status = getUserStatus(); // Methods already present in your code
 
-        String status = getUserStatus(); // e.g., "AwaitingOffer", "Joined"
+        // 1. Fetch authorized stores from DB based on User Status
+        // If status is null, we fallback to 'ANY' only
+        List<String> authorizedStoreIds = geminiStoreRepository.findStoreIdsByStatus(
+                status != null ? status : "ANY"
+        );
 
-        // --- 2) Build metadata filter (AIP-160 syntax) based on available claims ---
-        // If nothing is available, default to "PUBLIC" convention (tag public docs with allowed_roles=["PUBLIC"])
-      //String metadataFilter = buildMetadataFilter( status);
-
-
-
-// 2) Get ALL store names (full resource names)
-        List<String> allStoreFullNames = listAllStoreFullNames();
-
-        // Defensive: if no stores, reply early
-        if (allStoreFullNames.isEmpty()) {
+        // 2. Defensive check
+        if (authorizedStoreIds.isEmpty()) {
             return ChatResponseBody.builder()
-                    .reply("I couldn’t find information I’m allowed to use for your profile. "
-                            + "Please refine your question or contact HR.")
+                    .reply("I don't have access to the knowledge base for your current status. Please contact HR.")
                     .timestamp(LocalDateTime.now())
                     .build();
         }
 
-        // 3) Build FileSearch tool with ALL stores + optional metadata filter
-        FileSearch.Builder fsBuilder = FileSearch.builder()
-                .fileSearchStoreNames(allStoreFullNames);
-
-
-//        if (!metadataFilter.isBlank()) {
-//            fsBuilder = fsBuilder.metadataFilter(metadataFilter);
-//        }
-
+        // 3. Build Tool using only authorized stores
         Tool fileSearchTool = Tool.builder()
-                .fileSearch(fsBuilder.build())
+                .fileSearch(FileSearch.builder()
+                        .fileSearchStoreNames(authorizedStoreIds)
+                        .build())
                 .build();
 
-        // --- 4) Configure system instruction + tools (+ optional thinking budget) ---
+        // 4. Content Configuration
         GenerateContentConfig contentConfig = GenerateContentConfig.builder()
                 .systemInstruction(Content.fromParts(Part.fromText(NAXI_INSTRUCTION)))
+                .tools(List.of(fileSearchTool))
                 .thinkingConfig(ThinkingConfig.builder()
                         .thinkingBudget(geminiConfig.getThinkingBudget())
                         .build())
-                .tools(List.of(fileSearchTool))
                 .build();
 
-        // --- 5) Call the model ---
+        // 5. Call Model
         GenerateContentResponse response = client.models.generateContent(
-                model,
-                userPrompt,
+                geminiConfig.getModelName(),
+                chatRequestBody.getMessage(),
                 contentConfig
         );
 
-        // --- 6) Return reply (fallback if empty) ---
-        String reply = (response != null && response.text() != null && !response.text().isBlank())
-                ? response.text()
-                : "I couldn’t find information I’m allowed to use for your profile. "
-                + "Please refine your question or contact HR.";
-
         return ChatResponseBody.builder()
-                .reply(reply)
+                .reply(extractReply(response))
                 .timestamp(LocalDateTime.now())
                 .build();
+    }
+
+    private String extractReply(GenerateContentResponse response) {
+        if (response != null && response.text() != null && !response.text().isBlank()) {
+            return response.text();
+        }
+        return "I'm sorry, I couldn't find an answer to that in our documents.";
     }
 
 
@@ -147,55 +134,5 @@ public class ChatServiceImpl implements ChatService {
             return null;
         }
     }
-
-
-
-    /**
-     * Build AIP‑160 filter string, e.g.:
-     *   allowed_roles = "EMPLOYEE" AND allowed_status = "AwaitingOffer"
-     * If nothing is available, use a PUBLIC convention to prevent overexposure.
-     */
-
-
-
-    private String buildMetadataFilter(String status) {
-        if (hasText(status)) {
-            String s = escapeFilterValue(status);
-            // This checks if 'allowed_status' contains the specific status OR 'ANY'
-            return String.format("allowed_status:\"%s\" OR allowed_status:\"ANY\"", s);
-        }
-        return "allowed_status:\"ANY\"";
-    }
-
-
-
-
-    private static boolean hasText(String s) {
-        return s != null && !s.isBlank();
-    }
-
-
-
-
-    /** Minimal escaper for filter literals. */
-
-    private static String escapeFilterValue(String s) {
-        return s.replace("\\", "\\\\").replace("\"", "\\\"");
-    }
-
-
-
-
-    private List<String> listAllStoreFullNames() {
-        // If your SDK auto‑iterates pages via Pager, this collects all:
-        Pager<FileSearchStore> pager = client.fileSearchStores.list(null);
-        List<String> names = new ArrayList<>();
-        for (FileSearchStore s : pager) {
-            s.name().ifPresent(names::add); // full name like "fileSearchStores/xxx"
-        }
-        return names;
-    }
-
-
 
 }

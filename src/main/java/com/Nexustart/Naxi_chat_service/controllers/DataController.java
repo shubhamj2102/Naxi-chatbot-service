@@ -101,7 +101,7 @@ public class DataController {
     }
 
     @PutMapping("/stores/update")
-    public ResponseEntity<String> createNewStore(@RequestBody UpdateStoreRequest updateStoreRequest) {
+    public ResponseEntity<String> updateStore(@RequestBody UpdateStoreRequest updateStoreRequest) {
         dataService.updateStore(updateStoreRequest);
         return ResponseEntity.ok("store updated successfully");
     }

@@ -1,13 +1,17 @@
 package com.Nexustart.Naxi_chat_service.services.impl;
 
+import com.Nexustart.Naxi_chat_service.common.dto.DocumentInfo;
 import com.Nexustart.Naxi_chat_service.common.dto.StoreInfo;
+import com.Nexustart.Naxi_chat_service.common.dto.UserStatus;
 import com.Nexustart.Naxi_chat_service.entity.GeminiStoreEntity;
 import com.Nexustart.Naxi_chat_service.repository.GeminiStoreRepository;
 import com.Nexustart.Naxi_chat_service.request.AddStoreRequestBody;
 import com.Nexustart.Naxi_chat_service.request.DocumentUploadMeta;
 import com.Nexustart.Naxi_chat_service.request.UpdateStoreRequest;
 import com.Nexustart.Naxi_chat_service.response.data.CreateStoreResponseBody;
+import com.Nexustart.Naxi_chat_service.response.data.DocumentInfoResponseBody;
 import com.Nexustart.Naxi_chat_service.response.data.GetAllStoreResponseBody;
+import com.Nexustart.Naxi_chat_service.response.data.AllowedStatusListResponse;
 import com.Nexustart.Naxi_chat_service.services.DataService;
 import com.google.genai.Client;
 import com.google.genai.Pager;
@@ -17,7 +21,6 @@ import org.apache.coyote.BadRequestException;
 import org.jetbrains.annotations.NotNull;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
-import org.springframework.util.CollectionUtils;
 import org.springframework.util.StringUtils;
 import org.springframework.web.multipart.MultipartFile;
 
@@ -25,10 +28,12 @@ import java.io.File;
 import java.io.IOException;
 import java.nio.file.Files;
 import java.nio.file.Path;
+import java.time.Instant;
 import java.time.OffsetDateTime;
 import java.time.ZoneOffset;
 import java.util.*;
 import java.util.stream.Collectors;
+import java.util.stream.Stream;
 import java.util.stream.StreamSupport;
 
 @Service
@@ -198,12 +203,61 @@ public class DataServiceImpl implements DataService {
     }
 
     @Override
-    public Pager<Document> getFilesByStore(String storeResourceId) {
+    public DocumentInfoResponseBody getFilesByStore(String storeResourceId) {
         // client.fileSearchStores.documents.list(storeName, config)
         // 'storeResourceId' is the xxx in "fileSearchStores/xxx" string
         String storeName = getFullStoreName(storeResourceId);
-        return client.fileSearchStores.documents.list(storeName, null);
+        Pager<Document> documents= client.fileSearchStores.documents.list(storeName, null);
+        return createDocumentInfoResponseBody(documents, storeResourceId);
     }
+
+    private DocumentInfoResponseBody createDocumentInfoResponseBody(Pager<Document> documentPager, String storeResourceId) {
+        List<DocumentInfo> documentList = new ArrayList<>();
+
+        for (Document doc : documentPager) {
+            documentList.add(CreateDocumentInfoDto(storeResourceId, doc));
+        }
+
+        // 4) Wrap in your response body
+        return DocumentInfoResponseBody.builder()
+                .documents(documentList)
+                .build();
+    }
+
+    private static DocumentInfo CreateDocumentInfoDto(String storeResourceId, Document doc) {
+        return DocumentInfo.builder()
+                .documentId(doc.name()
+                        .map(DataServiceImpl::getDocumentId)
+                        .orElse("UNKNOWN"))
+
+                .storeId(storeResourceId)
+                .displayName(doc.displayName().orElse("Untitled"))
+                .state(doc.state().map(state -> state.knownEnum().name()).orElse("UNKNOWN"))
+                .sizeBytes(doc.sizeBytes().orElse(0L))
+                // Convert Optional<OffsetDateTime> to String if necessary
+                .createTime(doc.createTime().map(Instant::toString).orElse(""))
+                .updateTime(doc.updateTime().map(Instant::toString).orElse(""))
+                .build();
+    }
+
+    @NotNull
+    private static String getDocumentId(String documentResourceFullName) {
+        if (documentResourceFullName == null || documentResourceFullName.isBlank()) {
+            return "UNKNOWN";
+        }
+
+        int lastSlashIndex = documentResourceFullName.lastIndexOf('/');
+
+        // If a slash is found and it's not the last character
+        if (lastSlashIndex != -1 && lastSlashIndex < documentResourceFullName.length() - 1) {
+            return documentResourceFullName.substring(lastSlashIndex + 1);
+        }
+
+        // Fallback if no slash is found
+        return documentResourceFullName;
+    }
+
+
 
     @Transactional
     @Override
@@ -332,12 +386,13 @@ public class DataServiceImpl implements DataService {
     }
 
     @Override
-    public Document getDocument(String storeId, String documentId) {
+    public DocumentInfo getDocument(String storeId, String documentId) {
         // 1. Reconstruct the full name: fileSearchStores/xxx/documents/yyy
         String fullDocumentName = getDocumentResourceName(storeId, documentId);
 
         // 2. Fetch from Gemini
-        return client.fileSearchStores.documents.get(fullDocumentName, null);
+        Document document= client.fileSearchStores.documents.get(fullDocumentName, null);
+        return CreateDocumentInfoDto(storeId,document);
     }
 
     @Override
@@ -349,4 +404,22 @@ public class DataServiceImpl implements DataService {
         // (This will generate a NEW documentId)
         this.uploadCompanyDocument(storeId, newFile, meta);
     }
+
+    // In ChatServiceImpl.java
+    @Override
+    public AllowedStatusListResponse getAllowedStatuses() {
+        // 1. Get all Enum names as strings
+        List<String> statuses = Stream.of(UserStatus.values())
+                .map(Enum::name)
+                .collect(Collectors.toList());
+
+        // 2. Add "ANY" to the list
+        statuses.add("ANY");
+
+        // 3. Return the response DTO
+        return AllowedStatusListResponse.builder()
+                .allowedStatuses(statuses)
+                .build();
+    }
+
 }

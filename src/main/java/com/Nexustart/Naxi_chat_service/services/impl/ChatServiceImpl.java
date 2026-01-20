@@ -332,6 +332,17 @@ public class ChatServiceImpl implements ChatService {
                 .build();
     }
 
+
+    @Transactional
+    @Override
+    public void deleteConversation(Long conversationId) {
+        String userId = extractUserId(); // from SecurityContext
+
+        Conversation conv = conversationRepository.findByIdAndUserId(conversationId, userId)
+                .orElseThrow(() -> new IllegalArgumentException("Conversation not found for user"));
+
+        conversationRepository.delete(conv);
+    }
 }
 
 

@@ -17,4 +17,7 @@ public interface ChatService {
     Page<ConversationListItemDTO> conversationList(int page, int size, String searchText);
 
     NewConversationResponse createNewConversation();
+
+    @Transactional
+    void deleteConversation(Long conversationId);
 }

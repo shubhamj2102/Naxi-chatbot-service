@@ -1,40 +1,47 @@
 package com.Nexustart.Naxi_chat_service.entity;
 
 import jakarta.persistence.*;
+import lombok.AllArgsConstructor;
 import lombok.Builder;
 import lombok.Data;
+import lombok.NoArgsConstructor;
 
-import java.time.OffsetDateTime;
+import java.time.LocalDateTime;
 
 // Conversation.java
+
 @Entity
 @Table(name = "naxi_conversation")
 @Data
 @Builder
+@AllArgsConstructor
+@NoArgsConstructor
 public class Conversation {
 
     @Id
     @GeneratedValue(strategy = GenerationType.IDENTITY)
     private Long id;
 
-    @Column(name = "user_id", nullable = false)
-    private Long userId;
+    private String userId;           // user who owns the conversation
 
-    private String title;
+    private String title;            // conversation title
 
-    @Column(nullable = false)
-    private String status = "ACTIVE";
+    private LocalDateTime createdAt;
+    private LocalDateTime updatedAt;
 
-    @Column(name = "created_at", nullable = false, updatable = false)
-    private OffsetDateTime createdAt = OffsetDateTime.now();
+    @PrePersist
+    public void onCreate() {
+        this.createdAt = LocalDateTime.now();
+        this.updatedAt = this.createdAt;
+        if (this.title == null || this.title.isBlank()) {
+            this.title = "New chat";  // default title
+        }
+    }
 
-    @Column(name = "updated_at", nullable = false)
-    private OffsetDateTime updatedAt = OffsetDateTime.now();
-
-    @Version
-    private Long version;
-
-    // getters/setters + preUpdate
     @PreUpdate
-    public void onUpdate() { this.updatedAt = OffsetDateTime.now(); }
+    public void onUpdate() {
+        this.updatedAt = LocalDateTime.now();
+    }
 }
+
+

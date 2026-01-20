@@ -10,6 +10,8 @@ import java.time.LocalDateTime;
 @Setter
 @Builder
 public class ChatResponseBody {
+    private Long conversationId;
     private String reply;
     private LocalDateTime timestamp;
+
 }

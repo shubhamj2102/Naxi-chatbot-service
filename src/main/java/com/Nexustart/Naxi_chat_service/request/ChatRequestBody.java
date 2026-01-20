@@ -4,5 +4,7 @@ import lombok.Getter;
 
 @Getter
 public class ChatRequestBody {
-    private String message;
+
+   private Long conversationId;      // null => start new conversation
+   private String message;       // user input
 }

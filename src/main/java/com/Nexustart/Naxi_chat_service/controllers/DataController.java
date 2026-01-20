@@ -1,13 +1,14 @@
 package com.Nexustart.Naxi_chat_service.controllers;
 
+import com.Nexustart.Naxi_chat_service.common.dto.DocumentInfo;
 import com.Nexustart.Naxi_chat_service.request.AddStoreRequestBody;
 import com.Nexustart.Naxi_chat_service.request.DocumentUploadMeta;
 import com.Nexustart.Naxi_chat_service.request.UpdateStoreRequest;
 import com.Nexustart.Naxi_chat_service.response.data.CreateStoreResponseBody;
+import com.Nexustart.Naxi_chat_service.response.data.DocumentInfoResponseBody;
 import com.Nexustart.Naxi_chat_service.response.data.GetAllStoreResponseBody;
+import com.Nexustart.Naxi_chat_service.response.data.AllowedStatusListResponse;
 import com.Nexustart.Naxi_chat_service.services.DataService;
-import com.google.genai.Pager;
-import com.google.genai.types.Document;
 import org.apache.coyote.BadRequestException;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.http.MediaType;
@@ -26,6 +27,46 @@ public class DataController {
 
     @Autowired
     private DataService dataService;
+
+    // =============  store management ===================
+
+    @PostMapping("/stores/add")
+    public ResponseEntity<CreateStoreResponseBody> createNewStore(@RequestBody AddStoreRequestBody addStoreRequestBody) throws BadRequestException {
+        CreateStoreResponseBody createStoreResponseBody = dataService.createStore(addStoreRequestBody);
+        return ResponseEntity.ok(createStoreResponseBody);
+    }
+
+
+    @PutMapping("/stores/update")
+    public ResponseEntity<String> updateStore(@RequestBody UpdateStoreRequest updateStoreRequest) {
+        dataService.updateStore(updateStoreRequest);
+        return ResponseEntity.ok("store updated successfully");
+    }
+
+    @GetMapping("/allowed-statuses")
+    public ResponseEntity<AllowedStatusListResponse> getAllowedStatuses() {
+        return ResponseEntity.ok(dataService.getAllowedStatuses());
+    }
+
+    @GetMapping("stores/all")
+    public ResponseEntity<GetAllStoreResponseBody> getAllStores(
+
+    ) {
+        var stores = dataService.getAllStores();
+        return ResponseEntity.ok(stores);
+    }
+
+    @DeleteMapping("stores/{storeId}")
+    public ResponseEntity<String> deleteStore(
+            @PathVariable String storeId
+    ) {
+        dataService.deleteStore(storeId);
+        var response = String.format("The store %s is deleted", String.format("fileSearchStores/%s", storeId));
+        return ResponseEntity.ok(response);
+    }
+
+
+    //  ========== Documents management
 
     @PostMapping(
             value = "stores/{storeId}/document/upload",
@@ -50,32 +91,19 @@ public class DataController {
     }
 
 
-    @GetMapping("stores/all")
-    public ResponseEntity<GetAllStoreResponseBody> getAllStores(
 
-    ) {
-        var stores = dataService.getAllStores();
-        return ResponseEntity.ok(stores);
-    }
 
     @GetMapping("documents/{storeId}")
-    public ResponseEntity<Pager<Document>> getDocumentByStoreId(
+    public ResponseEntity<DocumentInfoResponseBody> getDocumentByStoreId(
             @PathVariable String storeId
     ) {
         var documents = dataService.getFilesByStore(storeId);
         return ResponseEntity.ok(documents);
     }
 
-    @DeleteMapping("stores/{storeId}")
-    public ResponseEntity<String> deleteStore(
-            @PathVariable String storeId
-    ) {
-        dataService.deleteStore(storeId);
-        var response = String.format("The store %s is deleted", String.format("fileSearchStores/%s", storeId));
-        return ResponseEntity.ok(response);
-    }
 
-    @DeleteMapping("stores/{storeId}/files/all")
+
+    @DeleteMapping("stores/{storeId}/documents/all")
     public ResponseEntity<String> deleteAllFiles(
             @PathVariable String storeId
     ) {
@@ -94,23 +122,11 @@ public class DataController {
         return ResponseEntity.ok(response);
     }
 
-    @PostMapping("/stores/add")
-    public ResponseEntity<CreateStoreResponseBody> createNewStore(@RequestBody AddStoreRequestBody addStoreRequestBody) throws BadRequestException {
-        CreateStoreResponseBody createStoreResponseBody = dataService.createStore(addStoreRequestBody);
-        return ResponseEntity.ok(createStoreResponseBody);
-    }
-
-    @PutMapping("/stores/update")
-    public ResponseEntity<String> updateStore(@RequestBody UpdateStoreRequest updateStoreRequest) {
-        dataService.updateStore(updateStoreRequest);
-        return ResponseEntity.ok("store updated successfully");
-    }
-
     @GetMapping("/stores/{storeId}/documents/{documentId}")
-    public ResponseEntity<Document> getDocumentDetails(
+    public ResponseEntity<DocumentInfo> getDocumentDetails(
             @PathVariable("storeId") String storeId,
             @PathVariable("documentId") String documentId) {
-        Document doc = dataService.getDocument(storeId, documentId);
+        DocumentInfo doc = dataService.getDocument(storeId, documentId);
         return ResponseEntity.ok(doc);
     }
 
@@ -125,9 +141,6 @@ public class DataController {
             @RequestPart("file") MultipartFile file,
             @RequestPart("meta") DocumentUploadMeta meta
     ) throws IOException {
-
-
-
         // Call your service logic
         dataService.replaceDocumentContent(
                 storeId,

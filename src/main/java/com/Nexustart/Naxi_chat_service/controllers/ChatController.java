@@ -63,4 +63,10 @@ public class ChatController {
         return ResponseEntity.created(location).body(newConversation);
     }
 
+
+    @DeleteMapping("/conversations/{conversationId}")
+    public ResponseEntity<Void> deleteConversation(@PathVariable Long conversationId) {
+        chatService.deleteConversation(conversationId);
+        return ResponseEntity.noContent().build(); // HTTP 204
+    }
 }
